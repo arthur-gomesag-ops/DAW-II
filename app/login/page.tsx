@@ -66,7 +66,7 @@ export default function LoginPage() {
           height={190}
           priority
         />
-        <h1>Seja bem vindo!</h1>
+        <h1>Seja bem vindo ao TRSS!</h1>
       </div>
 
       <div className="caixa-login">
@@ -104,6 +104,11 @@ export default function LoginPage() {
 
         <p id="mensagem" className="erro">
           {mensagem}
+        </p>
+
+        <p className="cadastro" style={{ marginBottom: 8 }}>
+          Esqueceu a senha?
+          <Link href="/recuperar-senha"> Recupere aqui! </Link>
         </p>
 
         <p className="cadastro">

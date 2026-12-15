@@ -5,6 +5,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { validarCampo, ERRO_ENTRADA } from "@/lib/seguranca";
 import "./cadastro.css";
 
 const formVazio = {
@@ -35,6 +36,21 @@ function traduzirErro(codigo?: string) {
     default:
       return "Não foi possível realizar o cadastro.";
   }
+}
+
+// Confere os requisitos da senha e devolve o que está faltando
+function requisitosFaltando(valor: string): string[] {
+  const faltando: string[] = [];
+
+  if (valor.length < 12) faltando.push("no mínimo 12 caracteres");
+  if (!/[a-z]/.test(valor)) faltando.push("uma letra minúscula");
+  if (!/[A-Z]/.test(valor)) faltando.push("uma letra maiúscula");
+  if (!/[0-9]/.test(valor)) faltando.push("um número");
+  if (!/[!@#$%^&*()_+\-=\[\]{};':"\\|<>?,./`~]/.test(valor)) {
+    faltando.push("um símbolo (ex.: ! @ # $ %)");
+  }
+
+  return faltando;
 }
 
 export default function CadastroPage() {
@@ -69,11 +85,25 @@ export default function CadastroPage() {
       return;
     }
 
-    if (senha.length < 6) {
+    // Política de senha: 12 caracteres, letras, números e símbolos
+    const faltando = requisitosFaltando(senha);
+
+    if (faltando.length > 0) {
       setMensagem({
-        texto: "A senha precisa ter pelo menos 6 caracteres.",
+        texto: `A senha precisa ter: ${faltando.join(", ")}.`,
         tipo: "erro",
       });
+      return;
+    }
+
+    // Campos de texto: caracteres permitidos + padrões de SQL/JavaScript
+    const nomeOk = validarCampo("nome", nome);
+    const telefoneOk = validarCampo("telefone", telefone);
+    const cpfOk = validarCampo("cpf", cpf);
+    const emailOk = validarCampo("email", email);
+
+    if (!nomeOk.ok || !telefoneOk.ok || !cpfOk.ok || !emailOk.ok) {
+      setMensagem({ texto: ERRO_ENTRADA, tipo: "erro" });
       return;
     }
 
@@ -82,13 +112,13 @@ export default function CadastroPage() {
     try {
       // mesmo formato usado no cadastro do app mobile
       const { data, error } = await supabase.auth.signUp({
-        email,
+        email: emailOk.valor,
         password: senha,
         options: {
           data: {
-            nome,
-            telefone: telefone.replace(/\D/g, ""), // só números
-            cpf,
+            nome: nomeOk.valor,
+            telefone: telefoneOk.valor, // só números
+            cpf: cpfOk.valor, // só números
             papel: "gerente",
           },
         },

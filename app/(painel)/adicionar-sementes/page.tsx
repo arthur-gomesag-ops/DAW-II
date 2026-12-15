@@ -2,6 +2,7 @@
 
 import { useEffect, useState, FormEvent, ChangeEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { validarCampo, ERRO_ENTRADA } from "@/lib/seguranca";
 import "./sementes.css";
 
 type Semente = {
@@ -85,62 +86,46 @@ export default function AdicionarSementesPage() {
     setForm(formVazio);
   }
 
-  async function excluirSemente(id: number | string) {
-    const confirmar = confirm("Tem certeza que deseja excluir essa semente?");
-    if (!confirmar) return;
-
-    const { data, error } = await supabase
-      .from("semente")
-      .delete()
-      .eq("id_semente", id)
-      .select();
-
-    if (error) {
-      // 23503 = existem operações usando essa semente
-      if (error.code === "23503") {
-        alert(
-          "Não é possível excluir: existem operações com essa semente. Se quiser tirá-la de circulação, edite e zere a quantidade.",
-        );
-      } else {
-        alert(error.message || "Não foi possível excluir a semente.");
-      }
-      return;
-    }
-
-    if (!data || data.length === 0) {
-      alert("Nada foi excluído. Verifique suas permissões.");
-      return;
-    }
-
-    if (editando !== null && String(editando) === String(id)) {
-      sairModoEdicao();
-    }
-
-    recarregar();
-  }
-
   // adicionar ou salvar edição
   async function handleSubmit(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
 
-    const tipo = form.tipo.trim();
-    const subtipo = form.subtipo.trim();
-    const quantidade = form.quantidade;
-
     setMensagem({ texto: "", tipo: "" });
 
-    if (!tipo || !subtipo || quantidade === "") {
+    if (!form.tipo.trim() || !form.subtipo.trim() || form.quantidade === "") {
       setMensagem({ texto: "Preencha todos os campos.", tipo: "erro" });
       return;
     }
 
-    if (Number(quantidade) < 0) {
+    if (Number(form.quantidade) < 0) {
       setMensagem({
         texto: "A quantidade não pode ser negativa.",
         tipo: "erro",
       });
       return;
     }
+
+    if (!/^\d+$/.test(form.quantidade.trim())) {
+      setMensagem({
+        texto: "A quantidade deve ser um número inteiro, sem vírgula ou ponto.",
+        tipo: "erro",
+      });
+      return;
+    }
+
+    // Campos de texto: caracteres permitidos + padrões de SQL/JavaScript
+    const tipoOk = validarCampo("tipo", form.tipo);
+    const subtipoOk = validarCampo("subtipo", form.subtipo);
+    const quantidadeOk = validarCampo("quantidade", form.quantidade);
+
+    if (!tipoOk.ok || !subtipoOk.ok || !quantidadeOk.ok) {
+      setMensagem({ texto: ERRO_ENTRADA, tipo: "erro" });
+      return;
+    }
+
+    const tipo = tipoOk.valor;
+    const subtipo = subtipoOk.valor;
+    const quantidade = quantidadeOk.valor;
 
     const estaEditando = editando !== null;
 
@@ -255,7 +240,7 @@ export default function AdicionarSementesPage() {
             type="number"
             id="quantidade"
             min="0"
-            step="any"
+            step="1"
             value={form.quantidade}
             onChange={atualizar("quantidade")}
             required
@@ -334,12 +319,6 @@ export default function AdicionarSementesPage() {
                         onClick={() => entrarModoEdicao(s)}
                       >
                         Editar
-                      </button>
-                      <button
-                        className="sem-excluir"
-                        onClick={() => excluirSemente(s.id_semente)}
-                      >
-                        Excluir
                       </button>
                     </div>
                   </td>

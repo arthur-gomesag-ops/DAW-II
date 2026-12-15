@@ -162,7 +162,14 @@ export default function AvaliarDevolucoesPage() {
       });
 
       if (error) {
-        alert(error.message || "Não foi possível confirmar a devolução.");
+        console.error(error);
+        // Mensagens da regra de negócio (RAISE EXCEPTION, código P0001) são mostradas;
+        // qualquer outro erro do banco vira mensagem genérica
+        alert(
+          error.code === "P0001"
+            ? error.message
+            : "Não foi possível confirmar a devolução.",
+        );
         return;
       }
 

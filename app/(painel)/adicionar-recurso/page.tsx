@@ -2,6 +2,7 @@
 
 import { useEffect, useState, FormEvent, ChangeEvent } from "react";
 import { supabase } from "@/lib/supabase";
+import { validarCampo, ERRO_ENTRADA } from "@/lib/seguranca";
 import "./recursos.css";
 
 type Recurso = {
@@ -82,61 +83,44 @@ export default function AdicionarRecursoPage() {
     setForm(formVazio);
   }
 
-  async function excluirRecurso(id: number | string) {
-    const confirmar = confirm("Tem certeza que deseja excluir esse recurso?");
-    if (!confirmar) return;
-
-    const { data, error } = await supabase
-      .from("recurso")
-      .delete()
-      .eq("id_recurso", id)
-      .select();
-
-    if (error) {
-      // 23503 = existem operações usando esse recurso
-      if (error.code === "23503") {
-        alert(
-          "Não é possível excluir: existem operações com esse recurso. Se quiser tirá-lo de circulação, edite e zere a quantidade.",
-        );
-      } else {
-        alert(error.message || "Não foi possível excluir o recurso.");
-      }
-      return;
-    }
-
-    if (!data || data.length === 0) {
-      alert("Nada foi excluído. Verifique suas permissões.");
-      return;
-    }
-
-    if (editando !== null && String(editando) === String(id)) {
-      sairModoEdicao();
-    }
-
-    recarregar();
-  }
-
   // adicionar ou salvar edição
   async function handleSubmit(evento: FormEvent<HTMLFormElement>) {
     evento.preventDefault();
 
-    const nome_recurso = form.nome_recurso.trim();
-    const quantidade = form.quantidade;
-
     setMensagem({ texto: "", tipo: "" });
 
-    if (!nome_recurso || quantidade === "") {
+    if (!form.nome_recurso.trim() || form.quantidade === "") {
       setMensagem({ texto: "Preencha todos os campos.", tipo: "erro" });
       return;
     }
 
-    if (Number(quantidade) < 0) {
+    if (Number(form.quantidade) < 0) {
       setMensagem({
         texto: "A quantidade não pode ser negativa.",
         tipo: "erro",
       });
       return;
     }
+
+    if (!/^\d+$/.test(form.quantidade.trim())) {
+      setMensagem({
+        texto: "A quantidade deve ser um número inteiro, sem vírgula ou ponto.",
+        tipo: "erro",
+      });
+      return;
+    }
+
+    // Campos de texto: caracteres permitidos + padrões de SQL/JavaScript
+    const nomeOk = validarCampo("recurso", form.nome_recurso);
+    const quantidadeOk = validarCampo("quantidade", form.quantidade);
+
+    if (!nomeOk.ok || !quantidadeOk.ok) {
+      setMensagem({ texto: ERRO_ENTRADA, tipo: "erro" });
+      return;
+    }
+
+    const nome_recurso = nomeOk.valor;
+    const quantidade = quantidadeOk.valor;
 
     const estaEditando = editando !== null;
 
@@ -235,7 +219,7 @@ export default function AdicionarRecursoPage() {
             type="number"
             id="quantidade"
             min="0"
-            step="any"
+            step="1"
             value={form.quantidade}
             onChange={atualizar("quantidade")}
             required
@@ -312,12 +296,6 @@ export default function AdicionarRecursoPage() {
                         onClick={() => entrarModoEdicao(r)}
                       >
                         Editar
-                      </button>
-                      <button
-                        className="rec-excluir"
-                        onClick={() => excluirRecurso(r.id_recurso)}
-                      >
-                        Excluir
                       </button>
                     </div>
                   </td>

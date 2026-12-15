@@ -146,7 +146,14 @@ export default function AprovarSolicitacoesPage() {
       });
 
       if (error) {
-        alert(error.message || "Não foi possível concluir a ação.");
+        console.error(error);
+        // Mensagens da regra de negócio (RAISE EXCEPTION, código P0001) são mostradas;
+        // qualquer outro erro do banco vira mensagem genérica
+        alert(
+          error.code === "P0001"
+            ? error.message
+            : "Não foi possível concluir a ação.",
+        );
         return;
       }
 

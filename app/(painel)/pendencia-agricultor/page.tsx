@@ -4,6 +4,7 @@ import { Suspense, useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { supabase } from "@/lib/supabase";
+import { validarCampo } from "@/lib/seguranca";
 import "./pendencia.css";
 
 type Pendencia = {
@@ -126,12 +127,15 @@ function PendenciasConteudo() {
   );
 
   useEffect(() => {
-    if (!cpf) {
+    // O CPF vem da URL: só números e 11 dígitos, senão volta para a lista
+    const cpfOk = cpf ? validarCampo("cpf", cpf) : null;
+
+    if (!cpfOk || !cpfOk.ok) {
       router.replace("/monitorar-agricultores");
       return;
     }
 
-    buscarPendencias(cpf)
+    buscarPendencias(cpfOk.valor)
       .then((lista) => {
         setPendencias(lista);
         setStatus("ok");
